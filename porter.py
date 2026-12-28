@@ -7,7 +7,7 @@ fix, start again from clean sources, until it builds or nothing matches.
 Writes OUT/results.json, OUT/report.md, OUT/logs/PKG.N.log and, for every
 package that needed a change, OUT/changes/PKG.diff with exactly what changed.
 """
-import argparse, difflib, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, difflib, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rules import RULES, HEADERS, HEADER_PKG, PC_PKG, UNDECLARED
 
@@ -157,9 +157,9 @@ class Port:
                         self.tree_diff += ''.join(difflib.unified_diff(old.splitlines(1), new.splitlines(1), 'a/' + n, 'b/' + n, n=1))
 
     def patches(self):
-        """Source patches kept in patches/PKG/, applied after prepare()."""
+        """Source patches kept in packages/PKG/patches/, applied after prepare()."""
         done = []
-        for f in sorted(glob.glob(f'{HERE}/patches/{self.name}/*.patch')):
+        for f in sorted(glob.glob(f'{HERE}/../packages/{self.name}/patches/*.patch')):
             for d in sorted(glob.glob(self.src + '/*/')):
                 r = sh(['gpatch', '-p1', '--forward', '--dry-run', '-i', f], cwd=d)
                 if r.returncode == 0:
@@ -237,6 +237,40 @@ class Port:
         self.log += '\n===== pkgin\n' + out[-1500:]
         return set(names) <= self.repo.installed
 
+    def key(self):
+        """Names this build: recipe, our patches and the builds it depends on."""
+        h = hashlib.sha256()
+        for f in sorted(glob.glob(self.recipe + '/*') + glob.glob(f'{HERE}/../packages/{self.name}/patches/*')):
+            if os.path.isfile(f):
+                h.update(os.path.basename(f).encode() + open(f, 'rb').read())
+        for d in sorted(self.ours):
+            h.update(self.args.keys.get(d, d).encode())
+        return h.hexdigest()[:16]
+
+    def cached(self):
+        """An unchanged package that built before is installed, not rebuilt."""
+        c = f'{HERE}/cache/{self.name}-{self.args.keys[self.name]}'
+        if not self.args.cache or not os.path.exists(c + '.json'):
+            return None
+        if sh(f'gtar xzf {c}.tgz -C / --keep-directory-symlink', shell=True).returncode:
+            return None
+        r = json.load(open(c + '.json'))
+        if os.path.exists(c + '.diff'):
+            shutil.copy(c + '.diff', f'{self.args.out}/changes/{self.name}.diff')
+        self.args.state[self.name] = 'ok'
+        return dict(r, cached=True)
+
+    def store(self, res):
+        os.makedirs(f'{HERE}/cache', exist_ok=True)
+        c = f'{HERE}/cache/{self.name}-{self.args.keys[self.name]}'
+        for old in glob.glob(f'{HERE}/cache/{self.name}-' + '?' * 16 + '.*'):
+            os.remove(old)
+        sh(f'gtar czf {c}.tgz -C {self.pkg} .', shell=True)
+        d = f'{self.args.out}/changes/{self.name}.diff'
+        if os.path.exists(d):
+            shutil.copy(d, c + '.diff')
+        json.dump(res, open(c + '.json', 'w'))
+
     def excerpt(self, out):
         lines = out.splitlines()
         pat = re.compile(r'\berror\b[: ]|ld: fatal|Undefined|undefined reference|No package|configure: error|cannot find|not found|No such file|failed|\*\*\* ')
@@ -248,8 +282,10 @@ class Port:
         res = dict(name=self.name, attempts=0, status='', deps_missing=[], stand_ins=[], tests=None, linux_only=[])
         info = sh(['bash', HERE + '/run-recipe.sh', 'info', self.recipe, '/x', '/x']).stdout
         res['version'] = re.search(r'pkgver=(.*)', info).group(1)
-        for d in re.search(r'depends=(.*)', info).group(1).split():
-            d = re.split('[<>=]', d)[0]
+        self.ours = set()
+        for d in dict.fromkeys(re.split('[<>=]', x)[0] for x in re.search(r'depends=(.*)', info).group(1).split()):
+            if os.path.exists(f'{self.args.recipes}/{d}/PKGBUILD'):
+                self.ours.add(d)
             if self.args.state.get(d) == 'ok':
                 continue
             if os.path.exists(f'{self.args.recipes}/{d}/PKGBUILD'):
@@ -264,6 +300,10 @@ class Port:
                 res['linux_only'].append(d)
             elif kind == 'missing' or (kind == 'pkgsrc' and not self.dep(names)):
                 res['deps_missing'].append(d)
+        self.args.keys[self.name] = self.key()
+        hit = self.cached()
+        if hit:
+            return hit
         while res['attempts'] < MAX_ATTEMPTS:
             res['attempts'] += 1
             self.log = ''
@@ -297,17 +337,18 @@ class Port:
         self.changes()
         self.args.state[self.name] = 'ok' if rc == 0 else 'failed'
         if rc == 0:
+            self.store(res)
             shutil.rmtree(self.top, ignore_errors=True)
         return res
 
     def changes(self):
-        if not self.applied and not glob.glob(f'{HERE}/patches/{self.name}/*.patch'):
+        if not self.applied and not glob.glob(f'{HERE}/../packages/{self.name}/patches/*.patch'):
             return
         with open(f'{self.args.out}/changes/{self.name}.diff', 'w') as f:
             for a in self.applied:
                 f.write(f"# {a['rule']}: {a['what']}  ({a['why']})\n")
             f.write(self.recipe_diff + self.tree_diff)
-            for p in sorted(glob.glob(f'{HERE}/patches/{self.name}/*.patch')):
+            for p in sorted(glob.glob(f'{HERE}/../packages/{self.name}/patches/*.patch')):
                 f.write(open(p).read())
 
     def install(self, res):
@@ -363,9 +404,10 @@ def order(names, recipes):
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=True)
-ap.add_argument('--tests', action='store_true'); ap.add_argument('packages', nargs='+')
+ap.add_argument('--tests', action='store_true')
+ap.add_argument('--cache', action='store_true', help='reuse earlier builds of unchanged packages'); ap.add_argument('packages', nargs='+')
 args = ap.parse_args()
-args.recipes, args.out, args.state = os.path.abspath(args.recipes), os.path.abspath(args.out), {}
+args.recipes, args.out, args.state, args.keys = os.path.abspath(args.recipes), os.path.abspath(args.out), {}, {}
 for d in (args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX):
     os.makedirs(d, exist_ok=True)
 args.repo = Repo()
@@ -382,7 +424,7 @@ for n in todo:
                  review=None, deps_missing=[], error='porter: ' + traceback.format_exc()[-1500:])
         args.state[n] = 'failed'
     results.append(r)
-    print(f"{n:24} {r['status']:9} {r['attempts']} tries {r['seconds']:5}s  {' '.join(a['rule'] for a in r['rules'])}"
+    print(f"{n:24} {r['status']:9} {'(cached) ' if r.get('cached') else ''}{r['attempts']} tries {r['seconds']:5}s  {' '.join(a['rule'] for a in r['rules'])}"
           f"  tests: {r['tests']}" + (f"  UNRESOLVED {r['unresolved']}" if r.get('unresolved') else ''), flush=True)
     if r['status'] in ('failed', 'blocked'):
         print('    missing:', r['deps_missing'], '\n    ' + r['error'][-1800:].replace('\n', '\n    '), flush=True)
