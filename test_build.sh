@@ -28,11 +28,12 @@ expect() {  # what a run must build; the rest must come from the store
 }
 expect 'a b c d' 'first run builds everything, in order'
 expect '' 'nothing changed, nothing built'
-# The list of packages to review grows after toy-a was built.
+# The list of packages to review grows after toy-a was built; this run
+# doesn't touch toy-a, so its stored build must be marked all the same.
 sed "s/^SENSITIVE = {/&'toy-a': 'on the list now',/" "$here/sunport.py" > "$here/.sunport-test.py"
-python3 "$here/.sunport-test.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --cache toy-a > "$t/log" 2>&1 || { cat "$t/log"; exit 1; }
+python3 "$here/.sunport-test.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --cache toy-d > "$t/log" 2>&1 || { cat "$t/log"; exit 1; }
 rm "$here/.sunport-test.py"
-grep -q '"cached": true' "$t/out/results.json" && grep -q '"review": "on the list now"' "$t"/store/toy-a-*.json || { cat "$t/log"; echo 'a stored package missed its review mark'; exit 1; }
+grep -q '"review": "on the list now"' "$t"/store/toy-a-*.json || { cat "$t/log"; echo 'a stored package missed its review mark'; exit 1; }
 echo 'ok: a stored package gets its review mark'
 sed -i 's/pkgrel=1/pkgrel=2/' "$t/recipes/toy-b/PKGBUILD"
 expect 'b c' 'a changed package and what needs it'

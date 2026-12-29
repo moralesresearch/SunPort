@@ -353,10 +353,6 @@ class Port:
             return None
         if os.path.exists(c + '.diff'):
             shutil.copy(c + '.diff', f'{self.args.out}/changes/{self.name}.diff')
-        # The list of packages to review may have grown since it was built.
-        if r.get('review') != SENSITIVE.get(self.name, r.get('review')):
-            r['review'] = SENSITIVE[self.name]
-            json.dump(r, open(c + '.json', 'w'), indent=1)
         self.refresh()
         self.args.state[self.name] = 'ok'
         return dict(r, cached=True)
@@ -529,6 +525,12 @@ args.recipes, args.ours, args.out, args.store = (os.path.abspath(d) for d in (ar
 args.state, args.keys = {}, {}
 for d in (args.store, args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX + '/include', PREFIX + '/lib'):
     os.makedirs(d, exist_ok=True)
+# The list of packages to review may have grown since these were built.
+for name, why in SENSITIVE.items():
+    for f in glob.glob(f'{args.store}/{name}-' + '?' * 16 + '.json'):
+        r = json.load(open(f))
+        if r['name'] == name and r.get('review') != why:
+            json.dump(dict(r, review=why), open(f, 'w'), indent=1)
 unknown = [n for n in args.packages if not recipe(n)]
 if unknown:
     sys.exit('no recipe for: ' + ' '.join(unknown))
