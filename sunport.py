@@ -27,7 +27,8 @@ SENSITIVE = {  # reviewed by a person whatever happens
     'gnome-power-manager2': 'power control', 'libgnome-keyring': 'stores passwords', 'gnome-vfs': 'network and TLS',
     'libsoup2': 'network and TLS', 'polkit': 'authorisation', 'gconf': 'polkit helper', 'hfsprogs': 'writes disks',
     'opensun-doas': 'administrator rights', 'pam': 'signing in', 'lightdm': 'signing in', 'gnome-keyring': 'stores passwords', 'polkit-gnome': 'password dialog',
-    'gnome-control-center2': 'password dialog', 'chatserver': 'network login', 'gnome-panel2': 'polkit clock helper'}
+    'gnome-control-center2': 'password dialog', 'chatserver': 'network login', 'gnome-panel2': 'polkit clock helper',
+    'dbus-daemon': 'message bus, says who is calling', 'cups-pk-helper': 'changes printers as root', 'opensun-desktop': 'login settings'}
 
 
 def sh(cmd, timeout=None, **kw):
@@ -520,7 +521,7 @@ ap.add_argument('--cache', action='store_true', help='reuse earlier builds of un
 args = ap.parse_args()
 args.recipes, args.ours, args.out, args.store = (os.path.abspath(d) for d in (args.recipes, args.ours, args.out, args.store))
 args.state, args.keys = {}, {}
-for d in (args.store, args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX):
+for d in (args.store, args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX + '/include', PREFIX + '/lib'):
     os.makedirs(d, exist_ok=True)
 unknown = [n for n in args.packages if not recipe(n)]
 if unknown:

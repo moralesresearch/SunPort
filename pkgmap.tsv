@@ -150,7 +150,7 @@ power-profiles-daemon	linux
 qemu-guest-agent	linux
 spice-vdagent	linux
 sbctl	linux
-voltos-zbm	linux
+opensun-zbm	linux
 pahole	linux
 libcap	linux
 libdrm	libdrm
