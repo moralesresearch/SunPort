@@ -15,6 +15,7 @@ for p in dbus dejavu-ttf gnome-icon-theme hicolor-icon-theme; do pkgin -y instal
 quiet() { "$@" >/var/tmp/q.log 2>&1 || { echo "demo: failed: $*"; tail -3 /var/tmp/q.log; }; }
 
 # What install scripts do on a real system: caches, and GConf's defaults.
+quiet glib-compile-schemas $P/share/glib-2.0/schemas
 quiet fc-cache -f
 quiet gdk-pixbuf-query-loaders --update-cache
 quiet gtk-query-immodules-2.0 --update-cache
