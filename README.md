@@ -1,9 +1,36 @@
-# Sunport
+# SunPort
 
-Builds each package on illumos, reads the failure, applies a known fix and
-starts again from clean sources, until the package builds or no fix matches.
+SunPort builds Linux packages on illumos. It takes an Arch Linux `PKGBUILD`,
+builds it, reads the failure, applies a known fix and starts again from clean
+sources, until the package builds or no fix matches. It was written to bring
+the OpenSun OS desktop to illumos, and it is early work: read what it changed
+before you trust a package.
 
-    sunport.py --recipes DIR --out DIR [--ours DIR] [--store DIR] [--tests] [--cache] PACKAGE...
+## Use
+
+You need an x86_64 illumos system (tested on OmniOS r151060) and root. Use a
+machine you can throw away: builds run as root and install into `/opt/opensun`
+on the running system.
+
+    ./setup-vm.sh          # pkgsrc's illumos binaries, for tools and dependencies
+    ./sunport.py --recipes DIR --out DIR [options] PACKAGE...
+
+`run-ci.sh` shows a full setup, with the compiler and tools to install first.
+
+| Option | Means |
+| --- | --- |
+| `--recipes DIR` | Where the recipes are, as `DIR/NAME/PKGBUILD` |
+| `--out DIR` | Where the report, logs and changes go |
+| `--ours DIR` | Your patches in `DIR/NAME/patches/`, and a `DIR/NAME/PKGBUILD` to use instead of the imported one (default `packages`) |
+| `--store DIR` | Finished packages (default `cache/` next to the tool) |
+| `--tests` | Also run each package's own tests |
+| `--cache` | Reuse earlier builds of unchanged packages |
+
+SunPort moves `/usr` in a recipe to `/opt/opensun`, because `/usr` belongs to the
+illumos base. Dependencies without a recipe come from
+[pkgsrc's illumos binaries](https://pkgsrc.smartos.org/).
+
+## Files
 
 | File | Does |
 | --- | --- |
@@ -15,19 +42,15 @@ starts again from clean sources, until the package builds or no fix matches.
 | `coverage.py` | How many of the packages we use exist for illumos already |
 | `run-ci.sh`, `setup-vm.sh`, `after.sh` | The CI run: set up the VM, build, start the desktop and photograph it |
 
-Recipes are the unchanged 1.x ones from `abdonmorales/voltos`. Sunport only
-moves `/usr` to `/opt/opensun`. A `PKGBUILD` in `--ours`/NAME replaces the 1.x one. Dependencies we do not build ourselves yet come
-from [pkgsrc's illumos binaries](https://pkgsrc.smartos.org/).
-
 ## Results
 
 - **untouched**: built as it was
 - **auto**: built after rules from `rules.py`
-- **patched**: needed a source patch from `packages/NAME/patches/`
+- **patched**: needed a source patch from `NAME/patches/`
 - **blocked**: waits for another of our packages
 - **failed**: needs work by hand
 
-`results/changes/NAME.diff` holds every change made to a package, with the
+`OUT/changes/NAME.diff` holds every change made to a package, with the
 reason. A build that works is not proof that a fix is right, so read these.
 Packages marked for review handle passwords, power, network or disks and need a
 person's review whatever the result.
@@ -41,7 +64,7 @@ it. A stored package is also rebuilt when a library it uses has gone from pkgsrc
 
 ## Finished packages
 
-The store (`cache/`, the workflow's `packages` artifact) holds:
+The store (`cache/`, or `--store`) holds:
 
 | File | Holds |
 | --- | --- |
@@ -54,3 +77,8 @@ The store (`cache/`, the workflow's `packages` artifact) holds:
 built with), `base` (part of illumos) and `missing`. KEY changes when the package
 has to be published again. When `review` is set, a person must read the changes
 before it is published.
+
+## License
+
+SunPort is under the [MIT license](LICENSE). The packages it builds, and patches
+for them, are under their own licenses.

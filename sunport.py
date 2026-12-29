@@ -449,7 +449,7 @@ def order(names):
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=True)
-ap.add_argument('--ours', default=HERE + '/../packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
+ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')
 ap.add_argument('--tests', action='store_true')
 ap.add_argument('--cache', action='store_true', help='reuse earlier builds of unchanged packages'); ap.add_argument('packages', nargs='+')

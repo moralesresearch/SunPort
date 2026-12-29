@@ -1,0 +1,18 @@
+# SunPort's own checks. They need no illumos: the packages are toys.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      # Plain git: actions/checkout fails here (this repository's objects are SHA-256).
+      - run: |
+          git clone -q "https://github.com/$GITHUB_REPOSITORY" .
+          git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+      - run: python3 test_rules.py
+      - run: sudo bash test_build.sh
