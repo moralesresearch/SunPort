@@ -80,5 +80,7 @@ before it is published.
 
 ## License
 
-SunPort is under the [MIT license](LICENSE). The packages it builds, and patches
-for them, are under their own licenses.
+Copyright 2026 Abdon Morales. SunPort is under the
+[Common Development and Distribution License 1.0](LICENSE) (CDDL), the license
+illumos uses. The packages it builds, and patches for them, are under their own
+licenses.

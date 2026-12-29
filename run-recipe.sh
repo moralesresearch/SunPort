@@ -1,4 +1,12 @@
 #!/bin/bash
+# This file and its contents are supplied under the terms of the Common
+# Development and Distribution License ("CDDL"), version 1.0. You may only use
+# this file in accordance with the terms of version 1.0 of the CDDL. A full
+# copy is in the LICENSE file that comes with this source.
+#
+# Copyright 2026 Abdon Morales
+# SPDX-License-Identifier: CDDL-1.0
+
 # Runs one PKGBUILD's functions on illumos: a small stand-in for makepkg.
 #   run-recipe.sh PHASE RECIPE_DIR SRCDIR PKGDIR
 # PHASE: info | sources | prepare | build | check | package

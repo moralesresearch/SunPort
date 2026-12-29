@@ -1,3 +1,10 @@
+# This file and its contents are supplied under the terms of the Common
+# Development and Distribution License ("CDDL"), version 1.0. You may only use
+# this file in accordance with the terms of version 1.0 of the CDDL. A full
+# copy is in the LICENSE file that comes with this source.
+#
+# Copyright 2026 Abdon Morales
+# SPDX-License-Identifier: CDDL-1.0
 """Known fixes.  Each rule: id, regex on the failing log, action, why.
 
 Actions (value may use groups as {0}, {1}):

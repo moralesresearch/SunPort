@@ -1,4 +1,12 @@
 #!/bin/bash
+# This file and its contents are supplied under the terms of the Common
+# Development and Distribution License ("CDDL"), version 1.0. You may only use
+# this file in accordance with the terms of version 1.0 of the CDDL. A full
+# copy is in the LICENSE file that comes with this source.
+#
+# Copyright 2026 Abdon Morales
+# SPDX-License-Identifier: CDDL-1.0
+
 # Show the ported desktop: run it on a virtual screen and take a picture.
 P=/opt/opensun
 for p in ImageMagick dbus dejavu-ttf gnome-icon-theme; do pkgin -y install $p >/var/tmp/p.log 2>&1 || { echo "demo: no $p"; tail -5 /var/tmp/p.log; }; done
