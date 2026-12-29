@@ -27,7 +27,7 @@ Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
 pkgin avail > results/pkgin-avail.txt
 python3 coverage.py ../voltos results/pkgin-avail.txt | fold -s -w 230
 echo "NAMES-BEGIN"; sed 's/ .*//' results/pkgin-avail.txt | xz -9e | base64 -w 200; echo "NAMES-END"
-python3 -u sunport.py --recipes "${SUNPORT_RECIPES:-../voltos/packages}" --ours "${SUNPORT_OURS:-../packages}" --out results --tests ${SUNPORT_CACHE:+--cache} "$@"
+python3 -u sunport.py --recipes "${SUNPORT_RECIPES:-../voltos/packages}" --ours "${SUNPORT_OURS:-../packages}" --out results --tests ${SUNPORT_BUILD_LIMIT:+--build-limit $SUNPORT_BUILD_LIMIT} ${SUNPORT_CACHE:+--cache} "$@"
 [ -x after.sh ] && ./after.sh
 cat results/report.md
 # Results also go to the job log, for readers that cannot fetch artifacts.

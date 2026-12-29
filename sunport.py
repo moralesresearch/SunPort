@@ -131,11 +131,11 @@ class Port:
     def say(self, what):
         print(f'{time.strftime("%H:%M:%S")} [{self.args.todo.index(self.name) + 1}/{len(self.args.todo)}] {self.name}: {what}', flush=True)
 
-    def phase(self, name, timeout=3600):
+    def phase(self, name, timeout=None):
         env = dict(os.environ, **self.env, DISTDIR=WORK + '/dist', SUNPORT_ENV=WORK + '/env.sh')
         t = time.time()
         try:
-            r = sh(['bash', HERE + '/run-recipe.sh', name, self.start, self.src, self.pkg], env=env, timeout=timeout)
+            r = sh(['bash', HERE + '/run-recipe.sh', name, self.start, self.src, self.pkg], env=env, timeout=timeout or self.args.build_limit)
             rc, out = r.returncode, r.stdout
         except subprocess.TimeoutExpired as e:
             o = e.stdout or ''
@@ -504,6 +504,7 @@ ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGB
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')
 ap.add_argument('--tests', action='store_true')
 ap.add_argument('--test-limit', type=int, default=150, metavar='SECONDS', help='stop a package\'s tests after this long')
+ap.add_argument('--build-limit', type=int, default=3600, metavar='SECONDS', help='stop one step of a build after this long')
 ap.add_argument('--cache', action='store_true', help='reuse earlier builds of unchanged packages'); ap.add_argument('packages', nargs='+')
 args = ap.parse_args()
 args.recipes, args.ours, args.out, args.store = (os.path.abspath(d) for d in (args.recipes, args.ours, args.out, args.store))

@@ -25,6 +25,7 @@ on the running system.
 | `--store DIR` | Finished packages (default `cache/` next to the tool) |
 | `--tests` | Also run each package's own tests |
 | `--test-limit SECONDS` | Stop a package's tests after this long (default 150) |
+| `--build-limit SECONDS` | Stop one step of a build after this long (default 3600) |
 | `--cache` | Reuse earlier builds of unchanged packages |
 
 SunPort moves `/usr` in a recipe, and in the scripts and settings that come with
