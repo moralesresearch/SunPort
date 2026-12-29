@@ -29,11 +29,12 @@ eval $(dbus-launch --sh-syntax)
 echo "demo: session bus: $(gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId 2>&1)"
 if ! gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId >/dev/null 2>&1; then
     dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId 2>&1 | tail -2
-    truss -f -t so_socket,connect,send,sendmsg,recv,recvmsg,read,write,close -p $DBUS_SESSION_BUS_PID 2>results/logs/demo-bus.truss & tr=$!
+    calls=so_socket,connect,send,sendmsg,recv,recvmsg,read,write,close,ucredsys,getsockopt,setsockopt,accept,accept4
+    truss -f -t $calls -v sendmsg,recvmsg -p $DBUS_SESSION_BUS_PID 2>results/logs/demo-bus-truss.log & tr=$!
     sleep 1
-    G_DBUS_DEBUG=authentication truss -f -t so_socket,connect,send,sendmsg,recv,recvmsg,read,write,ucred,getpeerucred \
-        gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId >results/logs/demo-gdbus.truss 2>&1
-    kill $tr; tail -30 results/logs/demo-bus.truss; tail -40 results/logs/demo-gdbus.truss
+    G_DBUS_DEBUG=authentication truss -f -t $calls -v sendmsg,recvmsg \
+        gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId >results/logs/demo-gdbus-truss.log 2>&1
+    kill $tr
 fi
 pids=
 run() {
