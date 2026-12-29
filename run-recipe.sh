@@ -14,7 +14,11 @@ phase=$1 startdir=$2 srcdir=$3 pkgdir=$4
 [ -f "$SUNPORT_ENV" ] && . "$SUNPORT_ENV"
 cd "$startdir" || exit 2
 . ./PKGBUILD || exit 2
-sums() { digest -a sha256 "$1"; }
+# The sum in the way the recipe gives it: SHA-256, or SHA-512 (128 digits).
+sums() {
+    local n=256; [ ${#2} = 128 ] && n=512
+    if command -v digest >/dev/null; then digest -a sha$n "$1"; else sha${n}sum "$1" | cut -d' ' -f1; fi
+}
 
 case $phase in
 info)
@@ -40,7 +44,7 @@ sources)
     mkdir -p "$srcdir" "$DISTDIR"
     i=0
     for s in "${source[@]}"; do
-        want=${sha256sums[$i]}; i=$((i + 1))
+        want=${sha256sums[$i]:-${sha512sums[$i]}}; i=$((i + 1))
         name=${s##*/}; url=$s
         case $s in *::*) name=${s%%::*}; url=${s#*::} ;; esac
         case $url in
@@ -57,7 +61,7 @@ sources)
             [ -s "$f" ] || { curl -fsSL --retry 3 -o "$f.part" "$url" && mv "$f.part" "$f"; } || exit 3 ;;
         *) f=$startdir/$name ;;
         esac
-        if [ "$want" != SKIP ] && [ "$(sums "$f")" != "$want" ]; then
+        if [ "$want" != SKIP ] && [ "$(sums "$f" "$want")" != "$want" ]; then
             echo "sunport: checksum mismatch: $name"; exit 3
         fi
         ln -sf "$f" "$srcdir/$name"

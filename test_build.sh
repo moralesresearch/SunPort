@@ -51,7 +51,8 @@ suite() {
     grep -q "tests: $3" "$t/log" || { cat "$t/log"; echo "$2: expected $3"; exit 1; }
     echo "ok: $2"; }
 printf '#!/usr/bin/env sh\n. /usr/share/toy/x\n' > "$t/recipes/toy-d/script"; rm -r "$t/ours/toy-d"
-sed -i "s/^prepare/source=(script)\nsha256sums=(SKIP)\n&/; s/^package() {/& install -Dm755 \"\$srcdir\/script\" \"\$pkgdir\/usr\/bin\/toy\";/" "$t/recipes/toy-d/PKGBUILD"
+sed -i "s/^prepare/source=(script)\nsha512sums=(SUM)\n&/; s/^package() {/& install -Dm755 \"\$srcdir\/script\" \"\$pkgdir\/usr\/bin\/toy\";/" "$t/recipes/toy-d/PKGBUILD"
+sed -i "s/(SUM)/($(sha512sum < "$t/recipes/toy-d/script" | cut -d' ' -f1))/" "$t/recipes/toy-d/PKGBUILD"
 expect 'd' 'a recipe with its own script'
 [ "$(tar xzOf "$t"/store/toy-d-*.tgz ./opt/opensun/bin/toy)" = "#!/usr/bin/env sh
 . /opt/opensun/share/toy/x" ] || { echo 'the script still names /usr'; exit 1; }
