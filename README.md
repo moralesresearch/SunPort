@@ -24,6 +24,7 @@ on the running system.
 | `--ours DIR` | Your patches in `DIR/NAME/patches/`, and a `DIR/NAME/PKGBUILD` to use instead of the imported one (default `packages`) |
 | `--store DIR` | Finished packages (default `cache/` next to the tool) |
 | `--tests` | Also run each package's own tests |
+| `--test-limit SECONDS` | Stop a package's tests after this long (default 150) |
 | `--cache` | Reuse earlier builds of unchanged packages |
 
 SunPort moves `/usr` in a recipe to `/opt/opensun`, because `/usr` belongs to the

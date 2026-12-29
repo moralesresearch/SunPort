@@ -43,4 +43,14 @@ names = [p['name'] for p in json.load(open(sys.argv[1]))]
 assert names == ['toy-d'], names
 print('ok: only complete packages are handed over')
 P
+# Tests that ask a question, or never end, must not hold up the build.
+suite() {
+    recipe toy-t ''; printf '%s\n' 'prepare() { mkdir -p "$srcdir/s"; echo one > "$srcdir/s/f"; cp "$startdir/mk" "$srcdir/s/Makefile"; }' >> "$t/recipes/toy-t/PKGBUILD"
+    printf 'check:\n\t%s\n' "$1" > "$t/recipes/toy-t/mk"
+    timeout 60 python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --tests --test-limit 5 toy-t > "$t/log" 2>&1 < <(sleep 90) || { cat "$t/log"; echo "$2: stuck"; exit 1; }
+    grep -q "tests: $3" "$t/log" || { cat "$t/log"; echo "$2: expected $3"; exit 1; }
+    echo "ok: $2"; }
+suite 'echo PASS: a; read x || echo PASS: b' 'a test that waits for a key press goes on' '2 passed, 0 failed'
+suite 'echo PASS: a; sleep 77' 'a test that never ends is stopped' '1 passed, 0 failed, then hung'
+! pgrep -xf 'sleep 77' >/dev/null || { echo 'the stopped test still runs'; exit 1; }
 rm -rf /opt/opensun/share/toy

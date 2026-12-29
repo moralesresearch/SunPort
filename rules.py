@@ -69,6 +69,8 @@ RULES = [
       ctx=r"Undefined\s+first referenced|undefined reference", env=('LIBS', '-lintl'), why='gettext from pkgsrc'),
  dict(id='libm', re=r"(?:undefined reference to [`'\"]?|^)(?:floor|ceil|sqrt|pow|sin|cos|log|exp|rint|fmod|atan2)f?['\s]",
       ctx=r"Undefined\s+first referenced|undefined reference", env=('LIBS', '-lm'), why='libm not linked'),
+ dict(id='implicit-dep', re=r"symbol belongs to implicit dependency \S*/lib([\w.+-]+?)\.so", env=('LIBS', '-l{0}'),
+      why='illumos ld wants every library that is used directly to be named'),
  dict(id='common', re=r"multiply-defined|multiple definition of", env=('CFLAGS', '-fcommon'),
       why='old C with tentative definitions in headers', review=True),
  dict(id='pic', re=r"relocations remain against allocatable but non-writable", env=('CFLAGS', '-fPIC'), why='shared code must be PIC'),

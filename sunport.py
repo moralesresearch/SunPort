@@ -14,7 +14,7 @@ fix, start again from clean sources, until it builds or nothing matches.
 Writes OUT/results.json, OUT/report.md, OUT/logs/PKG.N.log and, for every
 package that needed a change, OUT/changes/PKG.diff with exactly what changed.
 """
-import argparse, difflib, glob, hashlib, inspect, json, os, re, shutil, subprocess, sys, time
+import argparse, difflib, glob, hashlib, inspect, json, os, re, shutil, signal, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rules import RULES, HEADERS, HEADER_PKG, PC_PKG, UNDECLARED
 
@@ -29,8 +29,21 @@ SENSITIVE = {  # reviewed by a person whatever happens
     'gnome-control-center2': 'password dialog', 'chatserver': 'network login', 'gnome-panel2': 'polkit clock helper'}
 
 
-def sh(cmd, **kw):
-    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', **kw)
+def sh(cmd, timeout=None, **kw):
+    """Run to the end. Nobody is there to answer a question, so there is no
+    input; at the time limit everything the command started is stopped."""
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         errors='replace', start_new_session=True, **kw)
+    try:
+        out = p.communicate(timeout=timeout)[0]
+    except subprocess.TimeoutExpired as late:
+        os.killpg(p.pid, signal.SIGKILL)
+        try:
+            late.output = p.communicate(timeout=5)[0]
+        except subprocess.TimeoutExpired:   # something left the group and keeps the output open
+            pass
+        raise late
+    return subprocess.CompletedProcess(cmd, p.returncode, out)
 
 
 def recipe(name):
@@ -112,6 +125,9 @@ class Port:
         self.applied, self.recipe_subs, self.env_add, self.headers, self.serial, self.tree = [], [], {}, [], False, []
         self.secs = 0
         self.log = ''
+
+    def say(self, what):
+        print(f'{time.strftime("%H:%M:%S")} [{self.args.todo.index(self.name) + 1}/{len(self.args.todo)}] {self.name}: {what}', flush=True)
 
     def phase(self, name, timeout=3600):
         env = dict(os.environ, **self.env, DISTDIR=WORK + '/dist', SUNPORT_ENV=WORK + '/env.sh')
@@ -233,7 +249,7 @@ class Port:
                     else:
                         self.headers.append(v); what = f'include {v} for {m.group(1)}'
                 elif 'env' in r:
-                    var, words = r['env']
+                    var, words = r['env'][0], r['env'][1].replace('{0}', (m.group(1) or '') if m.groups() else '')
                     if words in self.env_add.setdefault(var, []):
                         continue
                     self.env_add[var].append(words); what = f'{var} += {words}'
@@ -358,6 +374,7 @@ class Port:
         while res['attempts'] < MAX_ATTEMPTS:
             res['attempts'] += 1
             self.log = ''
+            self.say(f"building, try {res['attempts']}")
             self.fresh()
             rc, out, patched = 0, '', []
             for ph in ('sources', 'prepare', 'build', 'package'):
@@ -382,6 +399,7 @@ class Port:
             res['status'] = 'patched' if patched else 'auto' if self.applied else 'untouched'
             self.install(res)
             if self.args.tests:
+                self.say('running its tests')
                 res['tests'] = self.tests()
         res['seconds'] = round(self.secs)
         res['review'] = SENSITIVE.get(self.name) or ('; '.join(a['rule'] for a in self.applied if a['review']) or None)
@@ -426,7 +444,7 @@ class Port:
             return 'none'
         env = dict(os.environ, **self.env, DISPLAY=':99', SUNPORT_ENV='')
         try:
-            r = sh(['gmake', '-k', 'check'], cwd=os.path.dirname(mk[0]), env=env, timeout=150)
+            r = sh(['gmake', '-k', 'check'], cwd=os.path.dirname(mk[0]), env=env, timeout=self.args.test_limit)
             out, rc, late = r.stdout, r.returncode, ''
         except subprocess.TimeoutExpired as e:
             out, rc, late = (e.stdout or b'').decode(errors='replace') if isinstance(e.stdout, bytes) else e.stdout or '', 1, ', then hung'
@@ -459,6 +477,7 @@ ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=T
 ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')
 ap.add_argument('--tests', action='store_true')
+ap.add_argument('--test-limit', type=int, default=150, metavar='SECONDS', help='stop a package\'s tests after this long')
 ap.add_argument('--cache', action='store_true', help='reuse earlier builds of unchanged packages'); ap.add_argument('packages', nargs='+')
 args = ap.parse_args()
 args.recipes, args.ours, args.out, args.store = (os.path.abspath(d) for d in (args.recipes, args.ours, args.out, args.store))
@@ -466,7 +485,7 @@ args.state, args.keys = {}, {}
 for d in (args.store, args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX):
     os.makedirs(d, exist_ok=True)
 args.repo = Repo()
-todo = order(args.packages)
+todo = args.todo = order(args.packages)
 print('order:', ' '.join(todo), flush=True)
 results = []
 for n in todo:

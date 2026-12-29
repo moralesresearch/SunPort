@@ -9,6 +9,7 @@
 import re
 from rules import RULES
 S = {
+ 'implicit-dep': "g_module_open  util.o  (symbol belongs to implicit dependency /opt/local/lib/libgmodule-2.0.so.0)",
  'ld-gnu-flag-src': "ld: fatal: unrecognized option '--gc-sections'", 'undeclared': "error: 'ACCESSPERMS' undeclared (first use",
  'extensions': "error: 'M_PI' undeclared (first use",
  'sh-local': "./autogen.sh[30]: .[100]: local: not found [No such file", 'glib-gir': "Couldn't find include 'Gio-2.0.gir' (search",
@@ -28,4 +29,6 @@ for r in RULES:
     s = S[r['id']]
     assert re.search(r['re'], s, re.M) and re.search(r.get('ctx', ''), s), r['id']
     assert sum(k in r for k in ('recipe', 'env', 'dep', 'header', 'jobs', 'tree', 'undeclared')) == 1, r['id']
+m = re.search(next(r['re'] for r in RULES if r['id'] == 'implicit-dep'), S['implicit-dep'])
+assert m.group(1) == 'gmodule-2.0'
 print(len(RULES), 'rules ok')
