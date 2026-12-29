@@ -44,7 +44,7 @@ sources)
     mkdir -p "$srcdir" "$DISTDIR"
     i=0
     for s in "${source[@]}"; do
-        want=${sha256sums[$i]:-${sha512sums[$i]}}; i=$((i + 1))
+        want="${sha256sums[$i]} ${sha512sums[$i]}"; i=$((i + 1))
         name=${s##*/}; url=$s
         case $s in *::*) name=${s%%::*}; url=${s#*::} ;; esac
         case $url in
@@ -61,9 +61,12 @@ sources)
             [ -s "$f" ] || { curl -fsSL --retry 3 -o "$f.part" "$url" && mv "$f.part" "$f"; } || exit 3 ;;
         *) f=$startdir/$name ;;
         esac
-        if [ "$want" != SKIP ] && [ "$(sums "$f" "$want")" != "$want" ]; then
-            echo "sunport: checksum mismatch: $name"; exit 3
-        fi
+        [ -f "$f" ] || { echo "sunport: no such file: $name"; exit 3; }
+        # Every sum given must be right, and there must be one, or SKIP.
+        [ "$want" != " " ] || { echo "sunport: no checksum: $name"; exit 3; }
+        for w in $want; do
+            [ "$w" = SKIP ] || [ "$(sums "$f" "$w")" = "$w" ] || { echo "sunport: checksum mismatch: $name"; exit 3; }
+        done
         ln -sf "$f" "$srcdir/$name"
         case $name in
         *.tar.*|*.tgz) (cd "$srcdir" && tar -xf "$name") || exit 3 ;;

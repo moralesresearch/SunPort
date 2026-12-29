@@ -47,16 +47,21 @@ P
 suite() {
     recipe toy-t ''; printf '%s\n' 'prepare() { mkdir -p "$srcdir/s"; echo one > "$srcdir/s/f"; cp "$startdir/mk" "$srcdir/s/Makefile"; }' >> "$t/recipes/toy-t/PKGBUILD"
     printf 'check:\n\t%s\n' "$1" > "$t/recipes/toy-t/mk"
-    timeout 60 python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --tests --test-limit 5 toy-t > "$t/log" 2>&1 < <(sleep 90) || { cat "$t/log"; echo "$2: stuck"; exit 1; }
+    timeout 60 python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --tests --test-limit 5 toy-t > "$t/log" 2>&1 < <(exec sleep 20) || { cat "$t/log"; echo "$2: stuck"; exit 1; }
     grep -q "tests: $3" "$t/log" || { cat "$t/log"; echo "$2: expected $3"; exit 1; }
     echo "ok: $2"; }
-printf '#!/usr/bin/env sh\n. /usr/share/toy/x\n' > "$t/recipes/toy-d/script"; rm -r "$t/ours/toy-d"
+printf '#!/usr/bin/bash\n. /usr/share/toy/x\n/usr/bin/toy; /usr/bin/python3 x\n' > "$t/recipes/toy-d/script"; rm -r "$t/ours/toy-d"
 sed -i "s/^prepare/source=(script)\nsha512sums=(SUM)\n&/; s/^package() {/& install -Dm755 \"\$srcdir\/script\" \"\$pkgdir\/usr\/bin\/toy\";/" "$t/recipes/toy-d/PKGBUILD"
 sed -i "s/(SUM)/($(sha512sum < "$t/recipes/toy-d/script" | cut -d' ' -f1))/" "$t/recipes/toy-d/PKGBUILD"
 expect 'd' 'a recipe with its own script'
-[ "$(tar xzOf "$t"/store/toy-d-*.tgz ./opt/opensun/bin/toy)" = "#!/usr/bin/env sh
-. /opt/opensun/share/toy/x" ] || { echo 'the script still names /usr'; exit 1; }
+[ "$(tar xzOf "$t"/store/toy-d-*.tgz ./opt/opensun/bin/toy)" = "#!/usr/bin/bash
+. /opt/opensun/share/toy/x
+/opt/opensun/bin/toy; /opt/local/bin/python3.13 x" ] || { echo 'the script still names /usr'; exit 1; }
 suite 'echo PASS: a; read x || echo PASS: b' 'a test that waits for a key press goes on' '2 passed, 0 failed'
 suite 'echo PASS: a; sleep 77' 'a test that never ends is stopped' '1 passed, 0 failed, then hung'
 ! pgrep -xf 'sleep 77' >/dev/null || { echo 'the stopped test still runs'; exit 1; }
-rm -rf /opt/opensun/share/toy
+sed -i 's/^sha512sums=.*/&\nsha256sums=(0000)/' "$t/recipes/toy-d/PKGBUILD"
+python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" toy-d > "$t/log" 2>&1 || :
+grep -q 'checksum mismatch: script' "$t"/out/logs/toy-d.1.log || { cat "$t/log"; echo 'one wrong checksum of two was accepted'; exit 1; }
+echo 'ok: every checksum counts'
+rm -rf /opt/opensun/share/toy /opt/opensun/bin/toy

@@ -44,6 +44,13 @@ def sh(cmd, timeout=None, **kw):
         except subprocess.TimeoutExpired:   # something left the group and keeps the output open
             pass
         raise late
+    except BaseException:   # Ctrl-C: do not leave a build running as root
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
+        raise
     return subprocess.CompletedProcess(cmd, p.returncode, out)
 
 
@@ -96,10 +103,11 @@ def relocate(text):
     """Same recipe, own prefix: /usr belongs to the illumos base."""
     for a, b in (('/usr/share/zoneinfo', '/usr/share/lib/zoneinfo'), ('/usr/share/hwdata', '/opt/local/share/hwdata'),
                  ('/usr/share/gettext', '/opt/local/share/gettext'), ('/usr/share/aclocal', '/opt/local/share/aclocal'),
-                 ('/usr/share/automake', '/opt/local/share/automake'), ('/usr/bin/python', '/opt/local/bin/python'), ('/usr/bin/perl', '/opt/local/bin/perl')):
+                 ('/usr/share/automake', '/opt/local/share/automake'), ('/usr/bin/perl', '/opt/local/bin/perl')):
         text = text.replace(a, b)
+    text = re.sub(r'/usr/bin/python3?(?![\w.])', '/opt/local/bin/python3.13', text)   # pkgsrc has no plain python3
     text = re.sub(r'(?<![\w./}\-])usr/(?=(?:lib|share|bin|include)\b)', PREFIX[1:] + '/', text)
-    return re.sub(r'(?<!local)/usr(?=[/"\s]|$)(?!/bin/(?:true|false|env))(?!/xpg)(?!/share/lib/zoneinfo)', PREFIX, text, flags=re.M)
+    return re.sub(r'(?<!local)/usr(?=[/"\s]|$)(?!/bin/(?:true|false|env|sh|bash|ksh93|ksh|awk|sed)(?![\w.-]))(?!/xpg)(?!/share/lib/zoneinfo)', PREFIX, text, flags=re.M)
 
 
 def base_env(jobs):
@@ -179,15 +187,14 @@ class Port:
             p = f'{self.src}/{f}'
             if f == 'PKGBUILD' or f.endswith(('.patch', '.diff')) or not os.path.isfile(p):
                 continue
-            try:
-                old = open(p, encoding='utf-8').read()
-            except UnicodeDecodeError:
+            old = open(p, encoding='utf-8', errors='surrogateescape', newline='').read()
+            if '\0' in old:   # not text
                 continue
             new = relocate(old)
             if new != old:
                 mode = os.stat(p).st_mode
                 os.remove(p)   # it can be a link to the recipe's file
-                open(p, 'w', encoding='utf-8').write(new)
+                open(p, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new)
                 os.chmod(p, mode)
 
     def edit_tree(self):
@@ -321,7 +328,7 @@ class Port:
 
     def key(self):
         """Names this build: how we build, recipe, our patches and the builds it depends on."""
-        h = hashlib.sha256(open(HERE + '/run-recipe.sh', 'rb').read() + (inspect.getsource(relocate) + inspect.getsource(base_env)).encode())
+        h = hashlib.sha256(open(HERE + '/run-recipe.sh', 'rb').read() + ''.join(map(inspect.getsource, (relocate, base_env, Port.own_files))).encode())
         for f in sorted(glob.glob(self.recipe + '/*') + glob.glob(f'{self.args.ours}/{self.name}/patches/*')):
             if os.path.isfile(f):
                 h.update(os.path.basename(f).encode() + open(f, 'rb').read())
@@ -499,6 +506,7 @@ def order(names):
 
 
 ap = argparse.ArgumentParser()
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=True)
 ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')

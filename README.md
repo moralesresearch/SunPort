@@ -57,7 +57,9 @@ illumos base. Dependencies without a recipe come from
 `OUT/changes/NAME.diff` holds every change made to a package, with the
 reason. A build that works is not proof that a fix is right, so read these.
 Packages marked for review handle passwords, power, network or disks and need a
-person's review whatever the result.
+person's review whatever the result. The move from
+`/usr` to `/opt/opensun` in the recipe and the files that come with it is the
+same everywhere and is not listed.
 
 ## What gets rebuilt
 
