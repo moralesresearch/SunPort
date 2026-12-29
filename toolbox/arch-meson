@@ -7,6 +7,6 @@
 # Copyright 2026 Abdon Morales
 # SPDX-License-Identifier: CDDL-1.0
 
-# Arch's meson wrapper, for sunport's prefix (no LTO or PIE).
+# Does what Arch Linux's arch-meson script does, for sunport's prefix (no LTO or PIE).
 exec meson setup --prefix /opt/opensun --libexecdir lib --sbindir bin --buildtype plain \
     --auto-features enabled --wrap-mode nodownload "$@"
