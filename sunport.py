@@ -508,7 +508,8 @@ def order(names):
 
 ap = argparse.ArgumentParser()
 for s in (signal.SIGTERM, signal.SIGHUP):
-    signal.signal(s, lambda n, _: sys.exit(128 + n))
+    if signal.getsignal(s) != signal.SIG_IGN:   # nohup
+        signal.signal(s, lambda n, _: sys.exit(128 + n))
 ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=True)
 ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')
