@@ -105,7 +105,8 @@ def relocate(text):
                  ('/usr/share/gettext', '/opt/local/share/gettext'), ('/usr/share/aclocal', '/opt/local/share/aclocal'),
                  ('/usr/share/automake', '/opt/local/share/automake'), ('/usr/bin/perl', '/opt/local/bin/perl')):
         text = text.replace(a, b)
-    text = re.sub(r'/usr/bin/python3?(?![\w.])', '/opt/local/bin/python3.13', text)   # pkgsrc has no plain python3
+    text = re.sub(r'/usr/bin/python3?(?![\w.-])', '/opt/local/bin/python3.13', text)   # pkgsrc has no plain python3
+    text = re.sub(r'/usr/bin/python(?=\d\.\d)', '/opt/local/bin/python', text)
     text = re.sub(r'(?<![\w./}\-])usr/(?=(?:lib|share|bin|include)\b)', PREFIX[1:] + '/', text)
     return re.sub(r'(?<!local)/usr(?=[/"\s]|$)(?!/bin/(?:true|false|env|sh|bash|ksh93|ksh|awk|sed)(?![\w.-]))(?!/xpg)(?!/share/lib/zoneinfo)', PREFIX, text, flags=re.M)
 
@@ -506,7 +507,8 @@ def order(names):
 
 
 ap = argparse.ArgumentParser()
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+for s in (signal.SIGTERM, signal.SIGHUP):
+    signal.signal(s, lambda n, _: sys.exit(128 + n))
 ap.add_argument('--recipes', required=True); ap.add_argument('--out', required=True)
 ap.add_argument('--ours', default='packages', help='NAME/patches/, and NAME/PKGBUILD to override a recipe')
 ap.add_argument('--store', default=HERE + '/cache', help='finished packages, and index.json')

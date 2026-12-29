@@ -32,3 +32,15 @@ for r in RULES:
 m = re.search(next(r['re'] for r in RULES if r['id'] == 'implicit-dep'), S['implicit-dep'])
 assert m.group(1) == 'gmodule-2.0'
 print(len(RULES), 'rules ok')
+# relocate(), taken out of sunport.py because importing that starts it.
+src = open(__file__.replace('test_rules', 'sunport')).read()
+ns = {'re': re, 'PREFIX': re.search(r"^PREFIX.*?'([^']+)'", src, re.M)[1]}
+exec(src[src.index('def relocate'):src.index('def base_env')], ns)
+for a, b in {
+    '#!/usr/bin/bash': '#!/usr/bin/bash', '/usr/bin/env python': '/usr/bin/env python', '/usr/bin/shotwell': '/opt/opensun/bin/shotwell',
+    '/usr/bin/sh-foo': '/opt/opensun/bin/sh-foo', '/usr/bin/python3 -m x': '/opt/local/bin/python3.13 -m x', '/usr/bin/python': '/opt/local/bin/python3.13',
+    '/usr/bin/python3.12': '/opt/local/bin/python3.12', '/usr/bin/python-foo': '/opt/opensun/bin/python-foo', '--prefix=/usr': '--prefix=/opt/opensun',
+    '/usr/share/zoneinfo': '/usr/share/lib/zoneinfo', '/opt/local/usr': '/opt/local/usr', '$pkgdir/usr/share/x': '$pkgdir/opt/opensun/share/x',
+}.items():
+    assert ns['relocate'](a) == b, (a, ns['relocate'](a), b)
+print('prefix ok')

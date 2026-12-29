@@ -10,7 +10,7 @@
 # Checks what gets rebuilt, with three toy packages (c needs b, b needs a, d
 # stands alone). Runs on Linux too, as root: test_build.sh
 set -e
-here=$(cd "$(dirname "$0")" && pwd); t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+here=$(cd "$(dirname "$0")" && pwd); t=$(mktemp -d); trap 'rm -rf "$t" /opt/opensun/share/toy /opt/opensun/bin/toy /var/tmp/sunport/build/toy-*' EXIT
 mkdir -p "$t"/{bin,recipes,ours}
 for x in tar sed patch make; do command -v g$x >/dev/null || ln -s "$(command -v $x)" "$t/bin/g$x"; done
 for x in pkgin pkg_info; do command -v $x >/dev/null || { printf '#!/bin/sh\nexit 0\n' > "$t/bin/$x"; chmod +x "$t/bin/$x"; }; done
@@ -64,4 +64,3 @@ sed -i 's/^sha512sums=.*/&\nsha256sums=(0000)/' "$t/recipes/toy-d/PKGBUILD"
 python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" toy-d > "$t/log" 2>&1 || :
 grep -q 'checksum mismatch: script' "$t"/out/logs/toy-d.1.log || { cat "$t/log"; echo 'one wrong checksum of two was accepted'; exit 1; }
 echo 'ok: every checksum counts'
-rm -rf /opt/opensun/share/toy /opt/opensun/bin/toy

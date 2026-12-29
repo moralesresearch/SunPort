@@ -42,6 +42,13 @@ info)
     exit ;;
 sources)
     mkdir -p "$srcdir" "$DISTDIR"
+    # Each kind of sum given covers every source; other kinds are not known here.
+    for k in ck md5 sha1 sha224 sha384 b2; do
+        a=${k}sums; [ -z "${!a}" ] || { echo "sunport: only SHA-256 and SHA-512 are checked, not $a"; exit 3; }
+    done
+    for n in ${#sha256sums[@]} ${#sha512sums[@]}; do
+        [ $n = 0 ] || [ $n = ${#source[@]} ] || { echo "sunport: $n checksums for ${#source[@]} sources"; exit 3; }
+    done
     i=0
     for s in "${source[@]}"; do
         want="${sha256sums[$i]} ${sha512sums[$i]}"; i=$((i + 1))
