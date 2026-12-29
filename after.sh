@@ -8,19 +8,47 @@
 # SPDX-License-Identifier: CDDL-1.0
 
 # Show the ported desktop: run it on a virtual screen and take a picture.
-P=/opt/opensun
-for p in ImageMagick dbus dejavu-ttf gnome-icon-theme; do pkgin -y install $p >/var/tmp/p.log 2>&1 || { echo "demo: no $p"; tail -5 /var/tmp/p.log; }; done
-fc-cache >/dev/null 2>&1
-export DISPLAY=:98 HOME=/var/tmp/demo XDG_DATA_DIRS=$P/share:/opt/local/share PATH=$P/bin:$PATH NO_AT_BRIDGE=1
-mkdir -p $HOME; Xvfb :98 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2
-# GConf defaults of the packages that were built
-if [ -x $P/bin/gconftool-2 ]; then
-    GCONF_CONFIG_SOURCE=$(gconftool-2 --get-default-source) gconftool-2 --makefile-install-rule $P/share/gconf/schemas/*.schemas >/dev/null 2>&1
-fi
+P=/opt/opensun L=/opt/local
+export DISPLAY=:98 HOME=/var/tmp/demo XDG_DATA_DIRS=$P/share:$L/share PATH=$P/bin:$PATH NO_AT_BRIDGE=1
+mkdir -p $HOME /var/tmp/fb
+for p in dbus dejavu-ttf gnome-icon-theme hicolor-icon-theme; do pkgin -y install $p >/var/tmp/p.log 2>&1 || { echo "demo: no $p"; tail -5 /var/tmp/p.log; }; done
+quiet() { "$@" >/var/tmp/q.log 2>&1 || { echo "demo: failed: $*"; tail -3 /var/tmp/q.log; }; }
+
+# What install scripts do on a real system: caches, and GConf's defaults.
+quiet fc-cache -f
+quiet gdk-pixbuf-query-loaders --update-cache
+quiet gtk-query-immodules-2.0 --update-cache
+export GCONF_CONFIG_SOURCE=$(gconftool-2 --get-default-source)
+quiet gconftool-2 --makefile-install-rule $P/share/gconf/schemas/*.schemas
+quiet gconftool-2 --direct --config-source="$GCONF_CONFIG_SOURCE" --load $P/share/gnome-panel2/panel-default-setup.entries /apps/panel
+unset GCONF_CONFIG_SOURCE
+
+Xvfb :98 -screen 0 1280x800x24 -fbdir /var/tmp/fb >/dev/null 2>&1 & x=$!
+sleep 3
 eval $(dbus-launch --sh-syntax)
-run() { command -v "$1" >/dev/null || { echo "demo: no $1"; return; }; "$@" >results/logs/demo-$1.log 2>&1 & sleep ${W:-4}
-        kill -0 $! 2>/dev/null && echo "demo: $1 runs" || { echo "demo: $1 exited"; tail -5 results/logs/demo-$1.log; }; }
-run metacity; run gnome-panel; run nautilus --no-default-window; run gnome-terminal --disable-factory; run gedit; run gcalctool; run gtk-demo
-sleep 4; ls /opt/local/bin | grep -iE '^(magick|import|xwd)'; { magick import -window root results/demo.png || import -window root results/demo.png; } 2>&1 | tail -3; ls -l results/demo.png
-ldd $P/bin/gtk-demo 2>/dev/null | grep -i 'gtk-x11\|gdk-x11'
-kill $DBUS_SESSION_BUS_PID; pkill -x Xvfb
+echo "demo: session bus: $(gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId 2>&1)"
+if ! gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId >/dev/null 2>&1; then
+    dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId 2>&1 | tail -2
+    truss -f -t so_socket,connect,send,sendmsg,recv,recvmsg,read,write,close -p $DBUS_SESSION_BUS_PID 2>results/logs/demo-bus.truss & tr=$!
+    sleep 1
+    G_DBUS_DEBUG=authentication truss -f -t so_socket,connect,send,sendmsg,recv,recvmsg,read,write,ucred,getpeerucred \
+        gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetId >results/logs/demo-gdbus.truss 2>&1
+    kill $tr; tail -30 results/logs/demo-bus.truss; tail -40 results/logs/demo-gdbus.truss
+fi
+pids=
+run() {
+    command -v "$1" >/dev/null || [ -x "$1" ] || { echo "demo: no $1"; return; }
+    n=${1##*/}; "$@" >results/logs/demo-$n.log 2>&1 & p=$!; pids="$pids $p"; sleep ${W:-5}
+    kill -0 $p 2>/dev/null && echo "demo: $n runs" || { echo "demo: $n exited"; tail -5 results/logs/demo-$n.log; }
+}
+shot() { python3 xwd2png.py /var/tmp/fb/Xvfb_screen0 results/$1.png && ls -l results/$1.png; }
+run $(ls $P/lib/gnome-settings-daemon*/gnome-settings-daemon $P/lib*/gnome-settings-daemon $P/bin/gnome-settings-daemon 2>/dev/null | head -1)
+run metacity
+W=12 run gnome-panel
+W=8 run nautilus --no-default-window
+shot desktop
+run nautilus --no-desktop --browser $P/share
+run gnome-terminal --disable-factory
+run gedit; run gcalctool; run eog; run gnome-system-monitor
+shot applications
+kill $pids 2>/dev/null; kill $DBUS_SESSION_BUS_PID $x 2>/dev/null

@@ -41,6 +41,7 @@ illumos base. Dependencies without a recipe come from
 | `test_build.sh` | Checks what a change rebuilds, with toy packages |
 | `pkgmap.tsv` | Arch package names to pkgsrc names, or "part of illumos", "Linux only" |
 | `coverage.py` | How many of the packages we use exist for illumos already |
+| `xwd2png.py` | Turns the virtual screen's picture into a PNG |
 | `run-ci.sh`, `setup-vm.sh`, `after.sh` | The CI run: set up the VM, build, start the desktop and photograph it |
 
 ## Results
