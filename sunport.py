@@ -23,6 +23,8 @@ PREFIX = '/opt/opensun'
 WORK = '/var/tmp/sunport'
 MAX_ATTEMPTS = 14
 SENSITIVE = {  # reviewed by a person whatever happens
+    'gnome-settings-daemon2': 'sets the clock through a system service', 'gutenprint': 'USB printing runs as root',
+    'lightdm-gtk-greeter': 'password screen',
     'gnome-screensaver2': 'locks the screen, checks passwords', 'gnome-session2': 'power and login control',
     'gnome-power-manager2': 'power control', 'libgnome-keyring': 'stores passwords', 'gnome-vfs': 'network and TLS',
     'libsoup2': 'network and TLS', 'polkit': 'authorisation', 'gconf': 'polkit helper', 'hfsprogs': 'writes disks',
@@ -351,6 +353,10 @@ class Port:
             return None
         if os.path.exists(c + '.diff'):
             shutil.copy(c + '.diff', f'{self.args.out}/changes/{self.name}.diff')
+        # The list of packages to review may have grown since it was built.
+        if r.get('review') != SENSITIVE.get(self.name, r.get('review')):
+            r['review'] = SENSITIVE[self.name]
+            json.dump(r, open(c + '.json', 'w'), indent=1)
         self.refresh()
         self.args.state[self.name] = 'ok'
         return dict(r, cached=True)
