@@ -342,6 +342,7 @@ class Port:
             return None
         if os.path.exists(c + '.diff'):
             shutil.copy(c + '.diff', f'{self.args.out}/changes/{self.name}.diff')
+        self.refresh()
         self.args.state[self.name] = 'ok'
         return dict(r, cached=True)
 
@@ -441,11 +442,15 @@ class Port:
             for p in sorted(glob.glob(f'{self.args.ours}/{self.name}/patches/*.patch')):
                 f.write(open(p).read())
 
+    def refresh(self):
+        """What install scripts do: GSettings and icon caches."""
+        for c in (f'glib-compile-schemas {PREFIX}/share/glib-2.0/schemas', f'gtk-update-icon-cache -q {PREFIX}/share/icons/hicolor'):
+            sh(c, shell=True, env=dict(os.environ, **base_env(1)))
+
     def install(self, res):
         """Merge into the system, then check every binary really loads."""
         sh(f'cd {self.pkg} && gtar cf - . | (cd / && gtar xf - --keep-directory-symlink)', shell=True)
-        for c in (f'glib-compile-schemas {PREFIX}/share/glib-2.0/schemas', f'gtk-update-icon-cache -q {PREFIX}/share/icons/hicolor'):
-            sh(c, shell=True, env=dict(os.environ, **self.env))
+        self.refresh()
         res['elf'] = []
         for root, _, files in os.walk(self.pkg):
             for f in files:
@@ -505,6 +510,9 @@ args.recipes, args.ours, args.out, args.store = (os.path.abspath(d) for d in (ar
 args.state, args.keys = {}, {}
 for d in (args.store, args.out + '/logs', args.out + '/changes', WORK + '/bin', WORK + '/dist', PREFIX):
     os.makedirs(d, exist_ok=True)
+unknown = [n for n in args.packages if not recipe(n)]
+if unknown:
+    sys.exit('no recipe for: ' + ' '.join(unknown))
 args.repo = Repo()
 todo = args.todo = order(args.packages)
 print('order:', ' '.join(todo), flush=True)
