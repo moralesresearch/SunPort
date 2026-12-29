@@ -27,7 +27,8 @@ on the running system.
 | `--test-limit SECONDS` | Stop a package's tests after this long (default 150) |
 | `--cache` | Reuse earlier builds of unchanged packages |
 
-SunPort moves `/usr` in a recipe to `/opt/opensun`, because `/usr` belongs to the
+SunPort moves `/usr` in a recipe, and in the scripts and settings that come with
+it, to `/opt/opensun`, because `/usr` belongs to the
 illumos base. Dependencies without a recipe come from
 [pkgsrc's illumos binaries](https://pkgsrc.smartos.org/).
 

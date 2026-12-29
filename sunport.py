@@ -26,6 +26,7 @@ SENSITIVE = {  # reviewed by a person whatever happens
     'gnome-screensaver2': 'locks the screen, checks passwords', 'gnome-session2': 'power and login control',
     'gnome-power-manager2': 'power control', 'libgnome-keyring': 'stores passwords', 'gnome-vfs': 'network and TLS',
     'libsoup2': 'network and TLS', 'polkit': 'authorisation', 'gconf': 'polkit helper', 'hfsprogs': 'writes disks',
+    'voltos-doas': 'administrator rights', 'pam': 'signing in', 'lightdm': 'signing in', 'gnome-keyring': 'stores passwords', 'polkit-gnome': 'password dialog',
     'gnome-control-center2': 'password dialog', 'chatserver': 'network login', 'gnome-panel2': 'polkit clock helper'}
 
 
@@ -94,7 +95,8 @@ class Repo:
 def relocate(text):
     """Same recipe, own prefix: /usr belongs to the illumos base."""
     for a, b in (('/usr/share/zoneinfo', '/usr/share/lib/zoneinfo'), ('/usr/share/hwdata', '/opt/local/share/hwdata'),
-                 ('/usr/share/gettext', '/opt/local/share/gettext'), ('/usr/share/aclocal', '/opt/local/share/aclocal')):
+                 ('/usr/share/gettext', '/opt/local/share/gettext'), ('/usr/share/aclocal', '/opt/local/share/aclocal'),
+                 ('/usr/share/automake', '/opt/local/share/automake'), ('/usr/bin/python', '/opt/local/bin/python'), ('/usr/bin/perl', '/opt/local/bin/perl')):
         text = text.replace(a, b)
     text = re.sub(r'(?<![\w./}\-])usr/(?=(?:lib|share|bin|include)\b)', PREFIX[1:] + '/', text)
     return re.sub(r'(?<!local)/usr(?=[/"\s]|$)(?!/bin/(?:true|false|env))(?!/xpg)(?!/share/lib/zoneinfo)', PREFIX, text, flags=re.M)
@@ -170,6 +172,23 @@ class Port:
         for f in glob.glob(self.src + '/*/config.log'):
             t = open(f, errors='replace').read().split('## Cache variables')[0]
             self.log += '\n===== config.log\n' + t[-9000:]
+
+    def own_files(self):
+        """The recipe's own scripts, settings and small programs name /usr too."""
+        for f in os.listdir(self.start):
+            p = f'{self.src}/{f}'
+            if f == 'PKGBUILD' or f.endswith(('.patch', '.diff')) or not os.path.isfile(p):
+                continue
+            try:
+                old = open(p, encoding='utf-8').read()
+            except UnicodeDecodeError:
+                continue
+            new = relocate(old)
+            if new != old:
+                mode = os.stat(p).st_mode
+                os.remove(p)   # it can be a link to the recipe's file
+                open(p, 'w', encoding='utf-8').write(new)
+                os.chmod(p, mode)
 
     def edit_tree(self):
         """Rules that change the package's build files; the diff is kept."""
@@ -382,6 +401,8 @@ class Port:
                 if rc:
                     self.configlog()
                     break
+                if ph == 'sources':
+                    self.own_files()
                 if ph == 'prepare':
                     self.edit_tree()
                     patched = self.patches()

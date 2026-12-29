@@ -50,6 +50,11 @@ suite() {
     timeout 60 python3 "$here/sunport.py" --recipes "$t/recipes" --ours "$t/ours" --out "$t/out" --store "$t/store" --tests --test-limit 5 toy-t > "$t/log" 2>&1 < <(sleep 90) || { cat "$t/log"; echo "$2: stuck"; exit 1; }
     grep -q "tests: $3" "$t/log" || { cat "$t/log"; echo "$2: expected $3"; exit 1; }
     echo "ok: $2"; }
+printf '#!/usr/bin/env sh\n. /usr/share/toy/x\n' > "$t/recipes/toy-d/script"; rm -r "$t/ours/toy-d"
+sed -i "s/^prepare/source=(script)\nsha256sums=(SKIP)\n&/; s/^package() {/& install -Dm755 \"\$srcdir\/script\" \"\$pkgdir\/usr\/bin\/toy\";/" "$t/recipes/toy-d/PKGBUILD"
+expect 'd' 'a recipe with its own script'
+[ "$(tar xzOf "$t"/store/toy-d-*.tgz ./opt/opensun/bin/toy)" = "#!/usr/bin/env sh
+. /opt/opensun/share/toy/x" ] || { echo 'the script still names /usr'; exit 1; }
 suite 'echo PASS: a; read x || echo PASS: b' 'a test that waits for a key press goes on' '2 passed, 0 failed'
 suite 'echo PASS: a; sleep 77' 'a test that never ends is stopped' '1 passed, 0 failed, then hung'
 ! pgrep -xf 'sleep 77' >/dev/null || { echo 'the stopped test still runs'; exit 1; }
