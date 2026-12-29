@@ -23,7 +23,7 @@ export GCONF_CONFIG_SOURCE=$(gconftool-2 --get-default-source)
 quiet gconftool-2 --makefile-install-rule $P/share/gconf/schemas/*.schemas
 quiet gconftool-2 --direct --config-source="$GCONF_CONFIG_SOURCE" --load $P/share/gnome-panel2/panel-default-setup.entries /apps/panel
 # The desktop's own defaults: theme, icons, background.
-for e in $P/share/voltos-gnome2/voltos-gnome2.entries "${SUNPORT_RECIPES:-../voltos/packages}/voltos-gnome2/voltos-gnome2.entries"; do
+for e in $P/share/voltos-gnome2/voltos-gnome2.entries "${SUNPORT_RECIPES:-../voltos/packages}/opensun-gnome2/voltos-gnome2.entries"; do
     [ -f "$e" ] || continue
     sed "s|/usr/share/|$P/share/|g" "$e" >/var/tmp/defaults.entries
     quiet gconftool-2 --direct --config-source="$GCONF_CONFIG_SOURCE" --load /var/tmp/defaults.entries

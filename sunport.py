@@ -26,7 +26,7 @@ SENSITIVE = {  # reviewed by a person whatever happens
     'gnome-screensaver2': 'locks the screen, checks passwords', 'gnome-session2': 'power and login control',
     'gnome-power-manager2': 'power control', 'libgnome-keyring': 'stores passwords', 'gnome-vfs': 'network and TLS',
     'libsoup2': 'network and TLS', 'polkit': 'authorisation', 'gconf': 'polkit helper', 'hfsprogs': 'writes disks',
-    'voltos-doas': 'administrator rights', 'pam': 'signing in', 'lightdm': 'signing in', 'gnome-keyring': 'stores passwords', 'polkit-gnome': 'password dialog',
+    'opensun-doas': 'administrator rights', 'pam': 'signing in', 'lightdm': 'signing in', 'gnome-keyring': 'stores passwords', 'polkit-gnome': 'password dialog',
     'gnome-control-center2': 'password dialog', 'chatserver': 'network login', 'gnome-panel2': 'polkit clock helper'}
 
 
@@ -224,7 +224,7 @@ class Port:
         done = []
         for f in sorted(glob.glob(f'{self.args.ours}/{self.name}/patches/*.sed')):
             target = re.match(r'# file: (\S+)', open(f).read()).group(1)
-            for p in glob.glob(f'{self.src}/*/{target}'):
+            for p in glob.glob(f'{self.src}/{target}') + glob.glob(f'{self.src}/*/{target}'):   # the recipe's own file, or the source's
                 old = open(p, errors='surrogateescape').read()
                 sh(['gsed', '-i', '-f', f, p])
                 new = open(p, errors='surrogateescape').read()

@@ -53,10 +53,12 @@ suite() {
 printf '#!/usr/bin/bash\n. /usr/share/toy/x\n/usr/bin/toy; /usr/bin/python3 x\n' > "$t/recipes/toy-d/script"; rm -r "$t/ours/toy-d"
 sed -i "s/^prepare/source=(script)\nsha512sums=(SUM)\n&/; s/^package() {/& install -Dm755 \"\$srcdir\/script\" \"\$pkgdir\/usr\/bin\/toy\";/" "$t/recipes/toy-d/PKGBUILD"
 sed -i "s/(SUM)/($(sha512sum < "$t/recipes/toy-d/script" | cut -d' ' -f1))/" "$t/recipes/toy-d/PKGBUILD"
-expect 'd' 'a recipe with its own script'
+mkdir -p "$t/ours/toy-d/patches"; printf '# file: script\n$s/x$/y/\n' > "$t/ours/toy-d/patches/1.sed"
+expect 'd' 'a recipe with its own script, patched'
+grep -q '/python3 x$' "$t/recipes/toy-d/script" || { echo 'the patch changed the recipe itself'; exit 1; }
 [ "$(tar xzOf "$t"/store/toy-d-*.tgz ./opt/opensun/bin/toy)" = "#!/usr/bin/bash
 . /opt/opensun/share/toy/x
-/opt/opensun/bin/toy; /opt/local/bin/python3.13 x" ] || { echo 'the script still names /usr'; exit 1; }
+/opt/opensun/bin/toy; /opt/local/bin/python3.13 y" ] || { echo 'the script still names /usr'; exit 1; }
 suite 'echo PASS: a; read x || echo PASS: b' 'a test that waits for a key press goes on' '2 passed, 0 failed'
 suite 'echo PASS: a; sleep 77' 'a test that never ends is stopped' '1 passed, 0 failed, then hung'
 ! pgrep -xf 'sleep 77' >/dev/null || { echo 'the stopped test still runs'; exit 1; }
